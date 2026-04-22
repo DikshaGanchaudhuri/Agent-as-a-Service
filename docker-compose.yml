@@ -1,0 +1,53 @@
+version: "3.9"
+
+services:
+
+  # ── AI Agent API ────────────────────────────────────────────────
+  api:
+    build: .
+    container_name: agent-api
+    ports:
+      - "8000:8000"
+    env_file: .env
+    environment:
+      OLLAMA_BASE_URL: http://ollama:11434
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      redis:
+        condition: service_healthy
+      ollama:
+        condition: service_started
+    restart: unless-stopped
+    volumes:
+      - ./uploads:/app/uploads   # persist uploaded files
+      - ./demo.db:/app/demo.db   # persist SQLite database
+
+  # ── Redis ────────────────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: agent-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes  # persist data to disk
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # ── Local LLM (Ollama) ──────────────────────────────────────────
+  ollama:
+    image: ollama/ollama:latest
+    container_name: agent-ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    restart: unless-stopped
+
+volumes:
+  redis_data:
+  ollama_data:
